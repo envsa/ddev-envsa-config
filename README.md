@@ -7,7 +7,9 @@
 
 ## Overview
 
-This is a repository to quickstart out envsa DDEV projects with some custom settings.
+This DDEV add-on is designed for private use within envsa Craft CMS projects.
+The goal is one drop-in add-on that provides the shared local development
+configuration and tools these projects need.
 
 ## Installation
 
@@ -18,23 +20,59 @@ ddev restart
 
 After installation, make sure to commit the .ddev directory to version control.
 
-## What is included
+## Current capabilities
 
-- Install pnpm as package manager
-- Install playwright dependencies in the web container
-- Expose a port for Vite's dev server
-  - Make this settable via an environment variable
-  - Default back to port 3000
+- pnpm integration through the `ddev/ddev-pnpm` dependency.
+- Shared Apache configuration for production-like local behavior.
+- Playwright installation and UI commands, currently using custom Docker build
+  files and KasmVNC.
+- Exposed ports for Vite, Playwright, and KasmVNC. Vite currently uses container
+  port 3000; configurable port handling remains to be reviewed.
+- Image Optimize dependencies: `jpegoptim`, `optipng`, `gifsicle`, `webp`, and `svgo`.
+- An SSH-based provider for pulling a Craft database from a configured target.
+- Release versioning through `bumpp`.
+
+## Planned direction
+
+These are requirements for future work, not a claim that all workflows are
+implemented. Each area will be scoped and discussed separately before implementation.
+
+- **pnpm:** provide shared package manager integration as part of the single add-on.
+- **Apache:** maintain shared configuration that reflects the production behavior
+  envsa projects need locally.
+- **Playwright:** simplify installation and browser updates, use the consuming
+  project's `package.json` to determine the Playwright version, persist browser
+  downloads across restarts, and reuse compatible downloads across DDEV projects.
+  Expose the Playwright UI through a web port. Replace the existing VNC and custom
+  Playwright Dockerfile approach; a remote desktop is unnecessary.
+- **Upstream environments:** provide commands to pull a database from any
+  environment, safely push and pull environment files, and transfer a production
+  database to another non-production environment.
+  **No database may ever be pushed to production.** Production is a permitted
+  database source, never a database transfer destination. This must be enforced
+  by the commands, not left to user convention.
+- **Frontend tooling:** expose Vite ports and install dependencies required by
+  the Craft Image Optimize plugin.
+- **Releases:** evaluate alternatives to `bumpp` before choosing whether to
+  retain or replace it.
+
+### Questions to resolve during task planning
+
+- Supported DDEV, Craft, Node, and host platform versions.
+- Apache behaviors that must match production and project-specific overrides.
+- Playwright package location in projects with frontend subdirectories or
+  workspaces, browser selection, cache ownership, and update behavior.
+- How environments are identified and production destinations are rejected.
+- Backup, confirmation, secret handling, and recovery requirements for database
+  and environment-file transfers, including which environment files are in scope.
+- Vite port defaults and overrides, and the Image Optimize versions to support.
+- Desired release workflow and criteria for evaluating versioning tools.
 
 ## Usage
 
 | Command         | Description                                       |
 | --------------- | ------------------------------------------------- |
 | `ddev describe` | View service status and used ports for this addon |
-
-## How to debug in GitHub Actions
-
-See [full instructions](./README_DEBUG.md).
 
 ## Resources
 
