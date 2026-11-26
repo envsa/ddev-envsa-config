@@ -1,9 +1,6 @@
-# Upstream environments
+# envsa DDEV Config
 
-Shared language for database and environment-file transfers between upstream
-environments and local DDEV.
-
-## Language
+## Upstream environments
 
 **Target**:
 A configured upstream environment that can be selected for a database or
@@ -22,3 +19,7 @@ pulled from and pushed back to that same target.
 **Environment-file baseline**:
 The last confirmed remote version associated with a target environment file,
 established by a successful pull or updated by a verified successful push.
+
+## Shared frontend tooling
+
+**pnpm root** is the directory that owns the lockfile and pnpm version pin for a standalone package or a workspace.
