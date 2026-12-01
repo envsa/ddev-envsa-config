@@ -88,10 +88,10 @@ check_generated_site() {
   run ddev exec apachectl -t -D DUMP_INCLUDES
   assert_success
   assert_output --partial "apache-envsa.conf"
-  run curl --fail --silent --show-error --insecure "https://${PROJNAME}.ddev.site/fixture.txt"
+  run curl --resolve "${PROJNAME}.ddev.site:443:127.0.0.1" --fail --silent --show-error --insecure "https://${PROJNAME}.ddev.site/fixture.txt"
   assert_success
   assert_output "${docroot} static"
-  run curl --fail --silent --show-error --insecure "https://${PROJNAME}.ddev.site/project-route"
+  run curl --resolve "${PROJNAME}.ddev.site:443:127.0.0.1" --fail --silent --show-error --insecure "https://${PROJNAME}.ddev.site/project-route"
   assert_success
   assert_output "${docroot} routed"
 }
