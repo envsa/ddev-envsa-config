@@ -30,7 +30,7 @@ jobs:
   tests:
     strategy:
       matrix:
-        ddev_version: ["tag:v1.24.10", stable, HEAD]
+        ddev_version: [stable, HEAD]
       fail-fast: false
 
     runs-on: ubuntu-latest

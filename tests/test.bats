@@ -23,12 +23,6 @@ start_project() {
   mkdir -p "${docroot}"
   run ddev config --project-name="${PROJNAME}" --project-tld=ddev.site --webserver-type=apache-fpm --docroot="${docroot}"
   assert_success
-  if [[ "$docroot" != . && "$(ddev --version)" == "ddev version v1.24.10" ]]; then
-    # The old image's Corepack cannot launch pnpm 12. Keep Apache fixtures
-    # on its bundled default until the project-pinned pnpm feature lands.
-    mkdir -p .ddev/web-build
-    echo 'ENV COREPACK_DEFAULT_TO_LATEST=0' > .ddev/web-build/Dockerfile.apache-fixture
-  fi
   run ddev start -y
   assert_success
 }
