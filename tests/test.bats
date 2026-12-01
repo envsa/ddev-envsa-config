@@ -16,11 +16,10 @@ setup() {
   export DDEV_NONINTERACTIVE=true
   export DDEV_NO_INSTRUMENTATION=true
   cd "${TESTDIR}"
-  case "${BATS_TEST_DESCRIPTION}" in
-    "generated Apache site serves web") docroot=web ;;
-    "generated Apache site serves backend-craft/web") docroot=backend-craft/web ;;
-    *) docroot=. ;;
-  esac
+}
+
+start_project() {
+  docroot=$1
   mkdir -p "${docroot}"
   run ddev config --project-name="${PROJNAME}" --project-tld=ddev.site --webserver-type=apache-fpm --docroot="${docroot}"
   assert_success
@@ -57,6 +56,7 @@ teardown() {
 
 @test "install from directory" {
   set -eu -o pipefail
+  start_project .
   echo "# ddev add-on get ${DIR} with project ${PROJNAME} in $(pwd)" >&3
   run ddev add-on get "${DIR}"
   assert_success
@@ -68,6 +68,7 @@ teardown() {
 # bats test_tags=release
 @test "install from release" {
   set -eu -o pipefail
+  start_project .
   echo "# ddev add-on get ${GITHUB_REPO} with project ${PROJNAME} in $(pwd)" >&3
   ddev add-on get "$GITHUB_REPO"
   assert_success
@@ -77,9 +78,12 @@ teardown() {
 }
 
 check_generated_site() {
+  ddev describe -j | jq -e '.raw.status == "running" and .raw.services.web.status == "running"'
   run ddev exec apachectl -S
   assert_success
-  assert_output --partial "apache-site.conf:"
+  for port in 80 443; do
+    printf '%s\n' "$output" | grep -E "^\*:${port}[[:space:]].*apache-site\.conf:"
+  done
   refute_output --partial "apache-envsa.conf:"
   run ddev exec apachectl -t -D DUMP_INCLUDES
   assert_success
@@ -104,9 +108,11 @@ exercise_candidate() {
 }
 
 @test "generated Apache site serves web" {
+  start_project web
   exercise_candidate
 }
 
 @test "generated Apache site serves backend-craft/web" {
+  start_project backend-craft/web
   exercise_candidate
 }
