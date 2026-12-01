@@ -4,20 +4,25 @@ setup() {
   export GITHUB_REPO=envsa/ddev-config
 
   TEST_BREW_PREFIX="$(brew --prefix 2>/dev/null || true)"
-  export BATS_LIB_PATH="${BATS_LIB_PATH}:${TEST_BREW_PREFIX}/lib:/usr/lib/bats"
+  export BATS_LIB_PATH="${BATS_LIB_PATH:-}:${TEST_BREW_PREFIX}/lib:/usr/lib/bats"
   bats_load_library bats-assert
   bats_load_library bats-file
   bats_load_library bats-support
 
   export DIR="$(cd "$(dirname "${BATS_TEST_FILENAME}")/.." >/dev/null 2>&1 && pwd)"
-  export PROJNAME="test-$(basename "${GITHUB_REPO}")"
+  export PROJNAME="envsa-test-${BASHPID:-$$}-${BATS_TEST_NUMBER}"
   mkdir -p "${HOME}/tmp"
   export TESTDIR="$(mktemp -d "${HOME}/tmp/${PROJNAME}.XXXXXX")"
   export DDEV_NONINTERACTIVE=true
   export DDEV_NO_INSTRUMENTATION=true
-  ddev delete -Oy "${PROJNAME}" >/dev/null 2>&1 || true
   cd "${TESTDIR}"
-  run ddev config --project-name="${PROJNAME}" --project-tld=ddev.site
+  case "${BATS_TEST_DESCRIPTION}" in
+    "generated Apache site serves web") docroot=web ;;
+    "generated Apache site serves backend-craft/web") docroot=backend-craft/web ;;
+    *) docroot=. ;;
+  esac
+  mkdir -p "${docroot}"
+  run ddev config --project-name="${PROJNAME}" --project-tld=ddev.site --webserver-type=apache-fpm --docroot="${docroot}"
   assert_success
   run ddev start -y
   assert_success
@@ -69,4 +74,39 @@ teardown() {
   ddev restart -y
   assert_success
   health_checks
+}
+
+check_generated_site() {
+  run ddev exec apachectl -S
+  assert_success
+  assert_output --partial "apache-site.conf:"
+  refute_output --partial "apache-envsa.conf:"
+  run ddev exec apachectl -t -D DUMP_INCLUDES
+  assert_success
+  assert_output --partial "apache-envsa.conf"
+  run curl --fail --silent --show-error --insecure "https://${PROJNAME}.ddev.site/fixture.txt"
+  assert_success
+  assert_output "${docroot} static"
+  run curl --fail --silent --show-error --insecure "https://${PROJNAME}.ddev.site/project-route"
+  assert_success
+  assert_output "${docroot} routed"
+}
+
+exercise_candidate() {
+  cp "${DIR}/tests/fixtures/apache/apache-envsa.conf" .ddev/apache/apache-envsa.conf
+  echo "${docroot} static" > "${docroot}/fixture.txt"
+  echo "${docroot} routed" > "${docroot}/route.txt"
+  printf '%s\n' 'RewriteEngine On' 'RewriteRule ^project-route$ route.txt [END]' > "${docroot}/.htaccess"
+  ddev restart -y
+  check_generated_site
+  ddev restart -y
+  check_generated_site
+}
+
+@test "generated Apache site serves web" {
+  exercise_candidate
+}
+
+@test "generated Apache site serves backend-craft/web" {
+  exercise_candidate
 }

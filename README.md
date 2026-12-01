@@ -83,3 +83,12 @@ implemented. Each area will be scoped and discussed separately before implementa
 - [DDEV Add-on Registry](https://addons.ddev.com/)
 
 **Contributed and maintained by [@rellafella](https://github.com/rellafella)**
+
+### Verify the candidate Apache layout
+
+Run `bats -f 'generated Apache site' tests/test.bats` with Docker, DDEV,
+Bats, bats-support, bats-file and bats-assert installed. Each disposable
+apache-fpm project loads the candidate supplement with DDEV's generated
+site. The checks request a static file and a project-owned htaccess route
+under both `web` and `backend-craft/web`, then repeat after restart.
+The candidate is staged by the tests until the installation cutover.
