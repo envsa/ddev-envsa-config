@@ -24,7 +24,7 @@ project_files:
   - config.envsa.yaml
 
   - apache/apache-envsa.conf
-  - apache/apache-site.conf
+  - envsa-apache/trusted-proxy.py
 
   - providers/envsa.yaml
   - targets/.gitignore

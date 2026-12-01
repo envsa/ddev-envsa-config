@@ -74,6 +74,45 @@ implemented. Each area will be scoped and discussed separately before implementa
 | --------------- | ------------------------------------------------- |
 | `ddev describe` | View service status and used ports for this addon |
 
+## Apache
+
+DDEV generates the virtual hosts from the project's configured docroot. The
+add-on installs one Apache supplement, `.ddev/apache/apache-envsa.conf`.
+Keep Craft and Blitz routing in your project's `.htaccess`.
+
+If an existing project stops serving requests after updating and its
+`.ddev/apache/apache-site.conf` contains only the old placeholder comment,
+delete that file in the project and run `ddev restart` to regenerate it.
+
+The add-on redirects HTTP to the equivalent HTTPS URL with status 301.
+For TLS terminated by a proxy it checks the connection peer against Docker's
+current address for `ddev-router`. To trust another proxy, add its exact
+connection IP as `ENVSA_APACHE_TRUSTED_PROXY` in the project's DDEV
+`web_environment` and restart. The trusted proxy must set the forwarded scheme
+from its own connection.
+
+The framing default is `X-Frame-Options: SAMEORIGIN`, including DDEV error
+pages. To replace it, put `Header always set X-Frame-Options "DENY"` in
+`.ddev/apache/zz-project-framing.conf` and restart. DDEV's generated
+virtual hosts already configure `LimitRequestFieldSize 16380`. To reproduce
+a different limit, take ownership of `.ddev/apache/apache-site.conf` by
+removing its `#ddev-generated` marker, change the limit in both virtual
+hosts, and restart. The project then maintains that file across DDEV updates.
+
+Run `bats -f 'redirects HTTP|policy frames|Cookie field' tests/test.bats`
+to exercise the redirect, directory slash, proxy opt-in, framing and
+single-field limit in disposable projects.
+
+Apache processes SSI in HTML returned by Craft and in directly served cached
+HTML. The integration fixture enables Blitz SSI, routes a cache hit through
+a project-owned rewrite, and requests the same file with two critical CSS
+cookie states. Run `bats -f 'Craft HTML' tests/test.bats` to reproduce it.
+
+Run `bats -f 'generated Apache site' tests/test.bats` to
+check installation and routing under both docroots. These tests use
+disposable DDEV projects and require Docker, Bats, bats-assert, bats-file
+and bats-support.
+
 ## Resources
 
 - [DDEV Add-ons: Creating, maintaining, testing](https://www.youtube.com/watch?v=TmXqQe48iqE) (part of the [DDEV Contributor Live Training](https://ddev.com/blog/contributor-training))
