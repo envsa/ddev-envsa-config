@@ -74,6 +74,50 @@ implemented. Each area will be scoped and discussed separately before implementa
 | --------------- | ------------------------------------------------- |
 | `ddev describe` | View service status and used ports for this addon |
 
+## Apache
+
+DDEV generates the virtual hosts from the project's configured docroot. The
+add-on installs one Apache supplement, `.ddev/apache/apache-envsa.conf`.
+Keep Craft and Blitz routing in your project's `.htaccess`.
+
+### Upgrade from the two-file layout
+
+If installation reports the legacy blank placeholder, remove only
+`.ddev/apache/apache-site.conf`, rerun `ddev add-on get envsa/ddev-config`,
+then run `ddev restart`. The installer checks for the exact released file
+before replacing the old virtual hosts. Keep custom, unmarked site files.
+DDEV will regenerate its site file on restart when the placeholder is gone.
+Run `ddev exec apachectl -S` to see which file owns ports 80 and 443.
+
+The add-on redirects HTTP to the equivalent HTTPS URL with status 301.
+For TLS terminated by a proxy it checks the connection peer against Docker's
+current address for `ddev-router`. To trust another proxy, add its exact
+connection IP as `ENVSA_APACHE_TRUSTED_PROXY` in the project's DDEV
+`web_environment` and restart. The trusted proxy must set the forwarded scheme
+from its own connection.
+
+The framing default is `X-Frame-Options: SAMEORIGIN`, including DDEV error
+pages. To replace it, put `Header always set X-Frame-Options "DENY"` in
+`.ddev/apache/zz-project-framing.conf` and restart. DDEV's generated
+virtual hosts already configure `LimitRequestFieldSize 16380`. To reproduce
+a different limit, take ownership of `.ddev/apache/apache-site.conf` by
+removing its `#ddev-generated` marker, change the limit in both virtual
+hosts, and restart. The project then maintains that file across DDEV updates.
+
+Run `bats -f 'redirects HTTP|policy frames|Cookie field' tests/test.bats`
+to exercise the redirect, directory slash, proxy opt-in, framing and
+single-field limit in disposable projects.
+
+Apache processes SSI in HTML returned by Craft and in directly served cached
+HTML. The integration fixture enables Blitz SSI, routes a cache hit through
+a project-owned rewrite, and requests the same file with two critical CSS
+cookie states. Run `bats -f 'Craft HTML' tests/test.bats` to reproduce it.
+
+Run `bats -f 'generated Apache site|upgrade preserves' tests/test.bats` to
+check installation, both docroots, ownership and migration. These tests use
+disposable DDEV projects and require Docker, Bats, bats-assert, bats-file
+and bats-support.
+
 ## Resources
 
 - [DDEV Add-ons: Creating, maintaining, testing](https://www.youtube.com/watch?v=TmXqQe48iqE) (part of the [DDEV Contributor Live Training](https://ddev.com/blog/contributor-training))
@@ -83,12 +127,3 @@ implemented. Each area will be scoped and discussed separately before implementa
 - [DDEV Add-on Registry](https://addons.ddev.com/)
 
 **Contributed and maintained by [@rellafella](https://github.com/rellafella)**
-
-### Verify the candidate Apache layout
-
-Run `bats -f 'generated Apache site' tests/test.bats` with Docker, DDEV,
-Bats, bats-support, bats-file and bats-assert installed. Each disposable
-apache-fpm project loads the candidate supplement with DDEV's generated
-site. The checks request a static file and a project-owned htaccess route
-under both `web` and `backend-craft/web`, then repeat after restart.
-The candidate is staged by the tests until the installation cutover.

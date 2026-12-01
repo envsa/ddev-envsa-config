@@ -7,6 +7,16 @@ ddev_version_constraint: ">= v1.24.10"
 dependencies:
   - ddev/ddev-pnpm
 
+pre_install_actions:
+  - |
+    #ddev-description: Check for the released Apache placeholder before updating
+    legacy='# intentionally blank to overwrite the ddev original apache-site.conf'
+    site="$DDEV_APPROOT/.ddev/apache/apache-site.conf"
+    if [ -f "$site" ] && printf '%s' "$legacy" | cmp -s - "$site"; then
+      echo "Remove .ddev/apache/apache-site.conf (the legacy blank placeholder), then retry the add-on installation and run ddev restart." >&2
+      exit 1
+    fi
+
 project_files:
   - commands/host/init-craft
   - commands/host/install-playwright
@@ -24,7 +34,7 @@ project_files:
   - config.envsa.yaml
 
   - apache/apache-envsa.conf
-  - apache/apache-site.conf
+  - envsa-apache/trusted-proxy.py
 
   - providers/envsa.yaml
   - targets/.gitignore

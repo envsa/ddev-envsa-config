@@ -1,0 +1,4 @@
+name: envsa-ddev-config
+project_files:
+  - apache/apache-site.conf
+  - apache/apache-envsa.conf
