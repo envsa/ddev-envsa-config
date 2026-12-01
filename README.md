@@ -80,14 +80,9 @@ DDEV generates the virtual hosts from the project's configured docroot. The
 add-on installs one Apache supplement, `.ddev/apache/apache-envsa.conf`.
 Keep Craft and Blitz routing in your project's `.htaccess`.
 
-### Upgrade from the two-file layout
-
-If installation reports the legacy blank placeholder, remove only
-`.ddev/apache/apache-site.conf`, rerun `ddev add-on get envsa/ddev-config`,
-then run `ddev restart`. The installer checks for the exact released file
-before replacing the old virtual hosts. Keep custom, unmarked site files.
-DDEV will regenerate its site file on restart when the placeholder is gone.
-Run `ddev exec apachectl -S` to see which file owns ports 80 and 443.
+If an existing project stops serving requests after updating and its
+`.ddev/apache/apache-site.conf` contains only the old placeholder comment,
+delete that file in the project and run `ddev restart` to regenerate it.
 
 The add-on redirects HTTP to the equivalent HTTPS URL with status 301.
 For TLS terminated by a proxy it checks the connection peer against Docker's
@@ -113,8 +108,8 @@ HTML. The integration fixture enables Blitz SSI, routes a cache hit through
 a project-owned rewrite, and requests the same file with two critical CSS
 cookie states. Run `bats -f 'Craft HTML' tests/test.bats` to reproduce it.
 
-Run `bats -f 'generated Apache site|upgrade preserves' tests/test.bats` to
-check installation, both docroots, ownership and migration. These tests use
+Run `bats -f 'generated Apache site' tests/test.bats` to
+check installation and routing under both docroots. These tests use
 disposable DDEV projects and require Docker, Bats, bats-assert, bats-file
 and bats-support.
 

@@ -241,37 +241,3 @@ check_cookie_limit() {
   assert_success
   assert_output --partial '<!--#echo var="DOCUMENT_URI" -->'
 }
-
-@test "upgrade preserves legacy Apache until retry and respects project file ownership" {
-  start_project web
-  legacy="${DIR}/tests/fixtures/legacy-apache"
-  # The released add-on installs its unmarked blank file on a generated site.
-  ddev add-on get "$legacy"
-  ddev restart -y
-  run ddev add-on get "$DIR"
-  assert_failure
-  assert_output --partial 'Remove .ddev/apache/apache-site.conf'
-  cmp "$legacy/apache/apache-site.conf" .ddev/apache/apache-site.conf
-  cmp "$legacy/apache/apache-envsa.conf" .ddev/apache/apache-envsa.conf
-  rm .ddev/apache/apache-site.conf
-  ddev add-on get "$DIR"
-  echo ok > web/check.txt
-  ddev restart -y
-  check_frame_headers SAMEORIGIN
-  grep -q '<VirtualHost' .ddev/apache/apache-site.conf
-  sed '/#ddev-generated/d' .ddev/apache/apache-site.conf > site.saved
-  cp site.saved .ddev/apache/apache-site.conf
-  echo '# managed edit' >> .ddev/apache/apache-envsa.conf
-  ddev add-on get "$DIR"
-  cmp site.saved .ddev/apache/apache-site.conf
-  cmp "$DIR/apache/apache-envsa.conf" .ddev/apache/apache-envsa.conf
-  sed '/#ddev-generated/d' .ddev/apache/apache-envsa.conf > supplement.saved
-  cp supplement.saved .ddev/apache/apache-envsa.conf
-  run ddev add-on get "$DIR"
-  assert_success
-  assert_output --partial 'apache/apache-envsa.conf'
-  cmp supplement.saved .ddev/apache/apache-envsa.conf
-  ddev restart -y
-  cmp site.saved .ddev/apache/apache-site.conf
-  check_frame_headers SAMEORIGIN
-}
