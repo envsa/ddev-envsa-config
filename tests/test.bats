@@ -181,6 +181,9 @@ check_cookie_limit() {
   run curl -sS --resolve "$host:80:127.0.0.1" -o /dev/null -w '%{http_code} %{redirect_url}' "http://$host/scheme.php?a=1&b=2"
   assert_success
   assert_output "301 https://$host/scheme.php?a=1&b=2"
+  run curl -sS --resolve "$host:80:127.0.0.1" -o /dev/null -w '%{http_code}' "http://$host/phpstatus"
+  assert_success
+  assert_output 301
   run curl -ksSf --resolve "$host:443:127.0.0.1" "https://$host/scheme.php?a=1&b=2"
   assert_success
   assert_output on
@@ -256,17 +259,19 @@ check_cookie_limit() {
   ddev restart -y
   check_frame_headers SAMEORIGIN
   grep -q '<VirtualHost' .ddev/apache/apache-site.conf
+  sed '/#ddev-generated/d' .ddev/apache/apache-site.conf > site.saved
+  cp site.saved .ddev/apache/apache-site.conf
   echo '# managed edit' >> .ddev/apache/apache-envsa.conf
   ddev add-on get "$DIR"
+  cmp site.saved .ddev/apache/apache-site.conf
   cmp "$DIR/apache/apache-envsa.conf" .ddev/apache/apache-envsa.conf
-  for conf in apache-site apache-envsa; do
-    sed '/#ddev-generated/d' ".ddev/apache/$conf.conf" > "$conf.saved"
-    cp "$conf.saved" ".ddev/apache/$conf.conf"
-  done
+  sed '/#ddev-generated/d' .ddev/apache/apache-envsa.conf > supplement.saved
+  cp supplement.saved .ddev/apache/apache-envsa.conf
   run ddev add-on get "$DIR"
-  for conf in apache-site apache-envsa; do
-    cmp "$conf.saved" ".ddev/apache/$conf.conf"
-  done
+  assert_success
+  assert_output --partial 'apache/apache-envsa.conf'
+  cmp supplement.saved .ddev/apache/apache-envsa.conf
   ddev restart -y
+  cmp site.saved .ddev/apache/apache-site.conf
   check_frame_headers SAMEORIGIN
 }
