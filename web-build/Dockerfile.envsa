@@ -9,5 +9,5 @@ RUN a2enmod include
 # =========================================
 # install svgo for image optimize
 # =========================================
-RUN sudo npm install -g svgo
-RUN sudo ln -sf /usr/local/bin/svgo /usr/bin/svgo
+RUN npm install -g svgo \
+    && ln -sf "$(npm prefix -g)/bin/svgo" /usr/bin/svgo

@@ -50,7 +50,9 @@ health_checks() {
   _check_ssi_cookie
   _check_ssi_include
 
-  # all image optimize dependecies are installed (jpegoptim, optipng, svgo, gifsicle, cwebp) [ ]
+  # Dependency checks
+  _check_required_dependencies
+  _check_image_optimize_binaries
 }
 
 teardown() {
@@ -220,4 +222,45 @@ _check_ssi_include() {
   assert_output --partial "SSI_INCLUDE_SUCCESS"
 
   _check_pass "SSI partials (blitz)"
+}
+
+_check_required_dependencies() {
+  local dependencies=(
+    jpegoptim
+    optipng
+    svgo
+    gifsicle
+    cwebp
+  )
+  local dependency
+
+  for dependency in ${dependencies[@]}; do
+    if [[ "${dependency}" == "cwebp" ]]; then
+      run ddev exec "${dependency}" -version
+    else
+      run ddev exec "${dependency}" --version
+    fi
+
+    assert_success
+  done
+
+  _check_pass "Required dependencies installed (${dependencies[*]})"
+}
+
+_check_image_optimize_binaries() {
+  local binaries=(
+    /usr/bin/jpegoptim
+    /usr/bin/optipng
+    /usr/bin/svgo
+    /usr/bin/gifsicle
+    /usr/bin/cwebp
+  )
+  local binary
+
+  for binary in ${binaries[@]}; do
+    run ddev exec test -x "${binary}"
+    assert_success
+  done
+
+  _check_pass "Binaries paths available for ImageOptimize"
 }
