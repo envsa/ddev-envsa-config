@@ -1,7 +1,0 @@
-RewriteEngine On
-# Serve the single fixture page directly once Blitz has written its cache.
-RewriteCond %{DOCUMENT_ROOT}/cache/blitz/%{HTTP_HOST}/page/index.html -f
-RewriteRule ^page$ cache/blitz/%{HTTP_HOST}/page/index.html [END]
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule . index.php [L]

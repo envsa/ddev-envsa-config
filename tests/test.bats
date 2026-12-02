@@ -40,15 +40,16 @@ setup() {
 }
 
 health_checks() {
-  # vite and playwright ports exposed [ ]
+  # Port configuration checks
   _check_exposed_ports
-  # ports are described via `ddev describe`
   _check_describe_output
-  # vite an playwright ports can be updated via a user config [ ]
   _check_configurable_ports
-  # apache ssi module is installed [ ]
-  # apache ssi works to check a cookie (critical-css) [ ]
-  # apache ssi works to include a partial (blitz) [ ]
+
+  # Apache configuration checks
+  _check_ssi_module
+  _check_ssi_cookie
+  _check_ssi_include
+
   # all image optimize dependecies are installed (jpegoptim, optipng, svgo, gifsicle, cwebp) [ ]
 }
 
@@ -137,7 +138,7 @@ _check_exposed_ports() {
   assert_success
 
   # Vite HTTPS
-  run curl -fsS \
+  run curl -fsS --retry 5 --retry-delay 1 --retry-all-errors \
     "https://${PROJNAME}.ddev.site:${vite_https_port}/"
   assert_success
 
@@ -147,7 +148,7 @@ _check_exposed_ports() {
   assert_success
 
   # Playwright HTTPS
-  run curl -fsS \
+  run curl -fsS --retry 5 --retry-delay 1 --retry-all-errors \
     "https://${PROJNAME}.ddev.site:${playwright_https_port}/"
   assert_success
 
@@ -187,4 +188,36 @@ _check_describe_output() {
   assert_output --partial "web:${playwright_https_port} -> https://${PROJNAME}.ddev.site:${playwright_https_port} (Playwright)"
 
   _check_pass "DDEV describe output for Vite and Playwright definitions${*:+ with ports $*}"
+}
+
+_check_ssi_module() {
+  run ddev exec apache2ctl -M
+  assert_success
+  assert_output --partial "include_module"
+
+  _check_pass "SSI module installed"
+}
+
+_check_ssi_cookie() {
+  local url="https://${PROJNAME}.ddev.site/"
+
+  run curl -fsS "${url}"
+  assert_success
+  assert_output --partial "SSI_COOKIE_ABSENT"
+  refute_output --partial "SSI_COOKIE_PRESENT"
+
+  run curl -fsS --cookie "critical-css=1" "${url}"
+  assert_success
+  assert_output --partial "SSI_COOKIE_PRESENT"
+  refute_output --partial "SSI_COOKIE_ABSENT"
+
+  _check_pass "SSI cookie detection (critical-css)"
+}
+
+_check_ssi_include() {
+  run curl -fsS "https://${PROJNAME}.ddev.site/"
+  assert_success
+  assert_output --partial "SSI_INCLUDE_SUCCESS"
+
+  _check_pass "SSI partials (blitz)"
 }

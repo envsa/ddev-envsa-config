@@ -6,5 +6,13 @@
   </head>
   <body>
     <h1>ENVSA Test Project</h1>
+
+    <!--#if expr="%{HTTP_COOKIE}=~/critical\-css\=1/" -->
+        SSI_COOKIE_PRESENT
+    <!--#else -->
+        SSI_COOKIE_ABSENT
+    <!--#endif -->
+
+    <!--#include virtual="/partial.html" -->
   </body>
 </html>

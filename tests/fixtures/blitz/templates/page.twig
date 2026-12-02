@@ -1,7 +1,0 @@
-{{ craft.app.request.isSecureConnection ? 'craft-secure' : 'craft-insecure' }}
-{{ craft.blitz.includeDynamic('_fragment', {label: 'alpha & beta'}, {requestType: 'include'}) }}
-<!--#if expr="req('Cookie') =~ /critical=loaded/" -->
-critical-loaded
-<!--#else -->
-critical-inline
-<!--#endif -->
