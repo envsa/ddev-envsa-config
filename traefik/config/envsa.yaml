@@ -1,0 +1,7 @@
+#ddev-generated
+
+http:
+  routers:
+    ${DDEV_PROJECT}-web-80-http:
+      middlewares:
+        - redirectHttps
