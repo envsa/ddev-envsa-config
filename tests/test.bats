@@ -32,19 +32,20 @@ setup() {
   export CI=true
   ddev delete -Oy "${PROJNAME}" >/dev/null 2>&1 || true
   cd "${TESTDIR}"
-  ddev delete -Oy "${PROJNAME}" >/dev/null 2>&1 || true
-  cd "${TESTDIR}"
   run ddev config --project-name="${PROJNAME}" --project-tld=ddev.site --webserver-type=apache-fpm
   assert_success
+  cp -R "${DIR}/tests/fixtures/." "${TESTDIR}/"
   run ddev start -y
   assert_success
 }
 
 health_checks() {
-  # http -> https [ ]
-  _check_https_redirect
   # vite and playwright ports exposed [ ]
+  _check_exposed_ports
+  # ports are described via `ddev describe`
+  _check_describe_output
   # vite an playwright ports can be updated via a user config [ ]
+  _check_configurable_ports
   # apache ssi module is installed [ ]
   # apache ssi works to check a cookie (critical-css) [ ]
   # apache ssi works to include a partial (blitz) [ ]
@@ -53,6 +54,14 @@ health_checks() {
 
 teardown() {
   set -eu -o pipefail
+
+  if [[ "${KEEP_FAILED_PROJECT:-false}" == "true" && "${BATS_TEST_COMPLETED:-}" != "1" ]]; then
+    echo "# Preserving failed DDEV project" >&3
+    echo "# Project: ${PROJNAME}" >&3
+    echo "# Directory: ${TESTDIR}" >&3
+    echo "# URL: https://${PROJNAME}.ddev.site" >&3
+    return 0
+  fi
   ddev delete -Oy "${PROJNAME}" >/dev/null 2>&1
   # Persist TESTDIR if running inside GitHub Actions. Useful for uploading test result artifacts
   # See example at https://github.com/ddev/github-action-add-on-test#preserving-artifacts
@@ -84,11 +93,98 @@ teardown() {
   health_checks
 }
 
+_check_pass() {
+  printf '# [✓] %s\n' "$*" >&3
+}
 
-_check_https_redirect() {
-  echo "# Checking HTTP to HTTPS redirection" >&3
-  run curl -sSI "http://${PROJNAME}.ddev.site/"
+_check_exposed_ports() {
+  local vite_https_port="${1:-5173}"
+  local vite_http_port="${2:-5174}"
+  local playwright_https_port="${3:-9323}"
+  local playwright_http_port="${4:-9324}"
+
+  # Vite environment variables
+  run ddev exec printenv DDEV_VITE_PORT
   assert_success
-  assert_output --partial "302"
-  assert_output --partial "Location: https://${PROJNAME}.ddev.site/"
+  assert_output "${vite_https_port}"
+
+  run ddev exec printenv DDEV_VITE_HTTPS_PORT
+  assert_success
+  assert_output "${vite_https_port}"
+
+  run ddev exec printenv DDEV_VITE_HTTP_PORT
+  assert_success
+  assert_output "${vite_http_port}"
+
+  # Playwright environment variables
+  run ddev exec printenv DDEV_PLAYWRIGHT_PORT
+  assert_success
+  assert_output "${playwright_https_port}"
+
+  run ddev exec printenv DDEV_PLAYWRIGHT_HTTPS_PORT
+  assert_success
+  assert_output "${playwright_https_port}"
+
+  run ddev exec printenv DDEV_PLAYWRIGHT_HTTP_PORT
+  assert_success
+  assert_output "${playwright_http_port}"
+
+  # Start temporary servers
+  run ddev exec "nohup php -S 0.0.0.0:${vite_https_port} >/tmp/test-vite.log 2>&1 </dev/null &"
+  assert_success
+
+  run ddev exec "nohup php -S 0.0.0.0:${playwright_https_port} >/tmp/test-playwright.log 2>&1 </dev/null &"
+  assert_success
+
+  # Vite HTTPS
+  run curl -fsS \
+    "https://${PROJNAME}.ddev.site:${vite_https_port}/"
+  assert_success
+
+  # Vite HTTP
+  run curl -fsS --retry 5 --retry-delay 1 --retry-all-errors \
+    "http://${PROJNAME}.ddev.site:${vite_http_port}/"
+  assert_success
+
+  # Playwright HTTPS
+  run curl -fsS \
+    "https://${PROJNAME}.ddev.site:${playwright_https_port}/"
+  assert_success
+
+  # Playwright HTTP
+  run curl -fsS --retry 5 --retry-delay 1 --retry-all-errors \
+    "http://${PROJNAME}.ddev.site:${playwright_http_port}/"
+  assert_success
+
+  _check_pass "Vite and Playwright port accessibility${*:+ with ports $*}"
+}
+
+_check_configurable_ports() {
+  cat >> .ddev/.env <<EOF
+
+DDEV_VITE_HTTPS_PORT=3000
+DDEV_VITE_HTTP_PORT=3001
+DDEV_PLAYWRIGHT_HTTPS_PORT=8080
+DDEV_PLAYWRIGHT_HTTP_PORT=8081
+EOF
+
+  run ddev restart -y
+  assert_success
+
+  _check_exposed_ports 3000 3001 8080 8081
+  _check_describe_output 3000 8080
+}
+
+_check_describe_output() {
+  local vite_https_port="${1:-5173}"
+  local playwright_https_port="${2:-9323}"
+
+  run ddev describe
+  assert_success
+
+  assert_output --partial "Routed URLs:"
+  assert_output --partial "web:${vite_https_port} -> https://${PROJNAME}.ddev.site:${vite_https_port} (Vite)"
+  assert_output --partial "web:${playwright_https_port} -> https://${PROJNAME}.ddev.site:${playwright_https_port} (Playwright)"
+
+  _check_pass "DDEV describe output for Vite and Playwright definitions${*:+ with ports $*}"
 }

@@ -13,11 +13,9 @@ project_files:
   - web-build/Dockerfile.envsa
 
   - config.envsa.yaml
+  - docker-compose.envsa.yaml
 
   - apache/apache-envsa.conf
-
-  - traefik/config/envsa.yaml
-  # - envsa/scripts/
 
   - targets/.gitignore
   - targets/example

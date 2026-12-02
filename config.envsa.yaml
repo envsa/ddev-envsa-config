@@ -1,19 +1,6 @@
 #ddev-generated
-override_config: true
 corepack_enable: true
 disable_settings_management: true
-web_environment:
-  - DDEV_VITE_PORT=3000
-  - DDEV_PLAYWRIGHT_PORT=9323
-web_extra_exposed_ports:
-  - name: vite
-    container_port: 3000
-    http_port: 3001
-    https_port: 3000
-  - name: playwright
-    container_port: 9323
-    http_port: 8323
-    https_port: 9324
 webimage_extra_packages: [jpegoptim optipng gifsicle webp]
 hooks:
   post-import-db:
