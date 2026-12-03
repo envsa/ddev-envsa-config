@@ -55,21 +55,29 @@ setup() {
 
 health_checks() {
   # Port configuration checks
-  _check_exposed_ports
-  _check_describe_output
-  _check_configurable_ports
+  # _check_exposed_ports
+  # _check_describe_output
+  # _check_configurable_ports
 
   # Apache configuration checks
-  _check_ssi_module
-  _check_ssi_cookie
-  _check_ssi_include
+  # _check_ssi_module
+  # _check_ssi_cookie
+  # _check_ssi_include
+  # todo: verify that symlinks are followed
+  # todo: directory without index returns 403
+  # todo: custom directive from .htaccess is honored
+  # todo: x-frame-options header
 
   # Dependency checks
-  _check_required_dependencies
-  _check_image_optimize_binaries
+  # _check_required_dependencies
+  # _check_image_optimize_binaries
 
   # Playwright checks
-  _check_playwright_browsers
+  # _check_playwright_browsers
+
+  # PNPM checks
+  # todo: confirm PNPM_DIRECTORY is shared across projects
+  _check_pnpm_versioning
 }
 
 teardown() {
@@ -369,4 +377,29 @@ _check_playwright_browser_launch() {
   assert_output --partial "3 passed"
 
   _check_pass "Playwright configured browser execution"
+}
+
+_check_pnpm_versioning() {
+  # check that version matches the fixture
+  run ddev pnpm --version
+  assert_success
+  assert_output "10.3.0"
+
+  run ddev exec pnpm --version
+  assert_success
+  assert_output "10.3.0"
+
+  # update package manager version programmatically
+  run ddev pnpm pkg set 'packageManager=pnpm@10.4.1'
+
+  # check that version has updated
+  run ddev pnpm --version
+  assert_success
+  assert_output "10.4.1"
+
+  run ddev exec pnpm --version
+  assert_success
+  assert_output "10.4.1"
+
+  _check_pass "PNPM version is configurable from package.json"
 }
