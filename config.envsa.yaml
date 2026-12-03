@@ -1,7 +1,23 @@
 #ddev-generated
 corepack_enable: true
 disable_settings_management: true
-webimage_extra_packages: [jpegoptim optipng gifsicle webp]
+webimage_extra_packages:
+  # Playwright system dependencies
+  - libnspr4
+  - libnss3
+  - libxrandr2
+  - libxcomposite1
+  - libxcursor1
+  - libxdamage1
+  - libxfixes3
+  - libasound2t64
+  - libgtk-3-0t64
+  - libnspr4
+  # Remaining dependencies
+  - jpegoptim
+  - optipng
+  - gifsicle
+  - webp
 hooks:
   post-import-db:
     - composer: install

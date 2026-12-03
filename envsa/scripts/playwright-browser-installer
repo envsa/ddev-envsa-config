@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+expected_path=/mnt/ddev-global-cache/playwright
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+if [[ ${PLAYWRIGHT_BROWSERS_PATH:-} != "$expected_path" ]]; then
+  cat >&2 <<'MESSAGE'
+Run this command inside DDEV with its shared browser cache configured.
+On your host, run;
+
+  ddev config global --web-environment-add=PLAYWRIGHT_BROWSERS_PATH=/mnt/ddev-global-cache/playwright
+  ddev restart
+  ddev pnpm e2e:install
+MESSAGE
+  exit 1
+fi
+
+if [[ ! -d /mnt/ddev-global-cache ]]; then
+  echo 'DDEV global cache is not mounted.' >&2
+  exit 1
+fi
+
+# Container projects share /var/www/html, so Playwright's package references
+# cannot reliably distinguish their owners. Keep browser revisions for other
+# projects that are using that browser version.
+export PLAYWRIGHT_SKIP_BROWSER_GC=1
+
+# Default to chromium for when there is no Playwright config avail.
+browsers=(chromium)
+
+# Resolve the required browsers from the project's Playwright configuration.
+for config in playwright.config.{ts,js,mjs,cts,cjs}; do
+  if [[ -f "${config}" ]]; then
+    resolved_browsers="$(
+      pnpm exec playwright test \
+        --config="${config}" \
+        --list \
+        --pass-with-no-tests \
+        --reporter="${script_dir}/playwright-browser-resolver.mjs"
+    )"
+
+    read -r -a browsers <<< "${resolved_browsers}"
+    break
+  fi
+done
+
+
+if (( ${#browsers[@]} == 0 )); then
+  echo 'No Playwright browsers resolved.' >&2
+  exit 1
+fi
+
+echo "Installing Playwright browsers: ${browsers[*]}"
+
+pnpm exec playwright install "${browsers[@]}" "$@"

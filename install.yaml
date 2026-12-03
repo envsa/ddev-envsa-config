@@ -19,3 +19,6 @@ project_files:
 
   - targets/.gitignore
   - targets/example
+
+  - envsa/scripts/playwright-browser-installer
+  - envsa/scripts/playwright-browser-resolver.mjs

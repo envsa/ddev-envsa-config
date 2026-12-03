@@ -15,26 +15,40 @@
 setup() {
   set -eu -o pipefail
 
+  # Base config
   export GITHUB_REPO=envsa/ddev-config
+  export DDEV_NONINTERACTIVE=true
+  export DDEV_NO_INSTRUMENTATION=true
+  export CI=true
 
+  # Configure bats
   TEST_BREW_PREFIX="$(brew --prefix 2>/dev/null || true)"
   export BATS_LIB_PATH="${BATS_LIB_PATH:-}:${TEST_BREW_PREFIX}/lib:/usr/lib/bats"
   bats_load_library bats-assert
   bats_load_library bats-file
   bats_load_library bats-support
 
+  # Configure project and directories
   export DIR="$(cd "$(dirname "${BATS_TEST_FILENAME}")/.." >/dev/null 2>&1 && pwd)"
   export PROJNAME="envsa-test-${BASHPID:-$$}-${BATS_TEST_NUMBER}"
-  mkdir -p "${HOME}/tmp"
   export TESTDIR="$(mktemp -d "${HOME}/tmp/${PROJNAME}.XXXXXX")"
-  export DDEV_NONINTERACTIVE=true
-  export DDEV_NO_INSTRUMENTATION=true
-  export CI=true
+
+  # Ensure our tmp dir exists
+  mkdir -p "${HOME}/tmp"
+
+  # Ensure test project is a fresh one
   ddev delete -Oy "${PROJNAME}" >/dev/null 2>&1 || true
+
+  # Configure DDEV project in the test dir
   cd "${TESTDIR}"
   run ddev config --project-name="${PROJNAME}" --project-tld=ddev.site --webserver-type=apache-fpm
   assert_success
-  cp -R "${DIR}/tests/fixtures/." "${TESTDIR}/"
+
+  # Copy our fixtures over
+  rsync -a --exclude='node_modules/' \
+    "${DIR}/tests/fixtures/" "${TESTDIR}/"
+
+  # Start DDEV
   run ddev start -y
   assert_success
 }
@@ -53,6 +67,9 @@ health_checks() {
   # Dependency checks
   _check_required_dependencies
   _check_image_optimize_binaries
+
+  # Playwright checks
+  _check_playwright_browsers
 }
 
 teardown() {
@@ -263,4 +280,93 @@ _check_image_optimize_binaries() {
   done
 
   _check_pass "Binaries paths available for ImageOptimize"
+}
+
+_check_playwright_browsers() {
+  run ddev pnpm install
+  assert_success
+
+  local expected_browsers=(chromium firefox)
+
+  _check_playwright_browser_resolution "${expected_browsers[@]}"
+  _check_playwright_browser_installation "${expected_browsers[@]}"
+  _check_playwright_browser_cache_reuse "${expected_browsers[@]}"
+  _check_playwright_browser_launch
+}
+
+_check_playwright_browser_resolution() {
+  local browsers=("$@")
+  run ddev pnpm exec playwright test \
+    --list \
+    --pass-with-no-tests \
+    --reporter=./.ddev/envsa/scripts/playwright-browser-resolver.mjs
+  assert_success
+  assert_output "${browsers[*]}"
+
+  _check_pass "Playwright browser resolution from project configuration"
+}
+
+_check_playwright_browser_installation() {
+  local browsers=("$@")
+  local browser executable_path
+
+  run ddev pnpm e2e:install
+  assert_success
+
+  for browser in "${browsers[@]}"; do
+    run ddev exec node playwright-executables.mjs "${browser}"
+    assert_success
+    assert_output --partial "/mnt/ddev-global-cache/playwright/"
+
+    executable_path="${output}"
+
+    run ddev exec test -x "${executable_path}"
+    assert_success
+  done
+
+  _check_pass "Playwright browser installation (${browsers[*]})"
+}
+
+_check_playwright_browser_cache_reuse() {
+  local browsers=("$@")
+  local executable_paths=()
+  local original_stats=()
+  local browser i
+
+  # Capture the current state of each browser executable
+  # Shouldn't matter if they are already installed, we just
+  # need to make sure that they are.
+  for browser in "${browsers[@]}"; do
+    run ddev exec node playwright-executables.mjs "${browser}"
+    assert_success
+
+    executable_paths+=("${output}")
+
+    run ddev exec stat -c "%i:%Y:%Z" "${output}"
+    assert_success
+
+    original_stats+=("${output}")
+  done
+
+  # Reinstall browsers using the existing cache
+  run ddev pnpm e2e:install
+  assert_success
+  refute_output --partial "Downloading"
+
+  # Verify that the existing executables have not been replaced or modified
+  for i in "${!executable_paths[@]}"; do
+    run ddev exec stat -c "%i:%Y:%Z" "${executable_paths[$i]}"
+    assert_success
+    assert_output "${original_stats[$i]}"
+  done
+
+  _check_pass "Playwright browser cache reuse (${browsers[*]})"
+}
+
+_check_playwright_browser_launch() {
+  run ddev pnpm exec playwright test --reporter=line
+  assert_success
+  assert_output --partial "3 passed"
+
+  _check_pass "Playwright configured browser execution"
 }

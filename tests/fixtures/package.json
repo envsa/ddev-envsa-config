@@ -1,0 +1,12 @@
+{
+    "name": "envsa-test-fixture",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "e2e:install": ".ddev/envsa/scripts/playwright-browser-installer"
+    },
+    "devDependencies": {
+        "@playwright/test": "1.65.2",
+        "@types/node": "^26.6.11"
+    }
+}
