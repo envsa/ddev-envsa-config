@@ -41,7 +41,7 @@ setup() {
 
   # Configure DDEV project in the test dir
   cd "${TESTDIR}"
-  run ddev config --project-name="${PROJNAME}" --project-tld=ddev.site --webserver-type=apache-fpm
+  run ddev config --project-name="${PROJNAME}" --project-tld=ddev.site --webserver-type=apache-fpm --docroot=web
   assert_success
 
   # Copy our fixtures over
@@ -168,11 +168,11 @@ _check_exposed_ports() {
   assert_output "${playwright_http_port}"
 
   # Start temporary servers
-  run ddev exec "nohup php -S 0.0.0.0:${vite_https_port} >/tmp/test-vite.log 2>&1 </dev/null & echo \$!"
+  run ddev exec "nohup php -S 0.0.0.0:${vite_https_port} -t /var/www/html/web >/tmp/test-vite.log 2>&1 </dev/null & echo \$!"
   assert_success
   vite_pid="$output"
 
-  run ddev exec "nohup php -S 0.0.0.0:${playwright_https_port} >/tmp/test-playwright.log 2>&1 </dev/null & echo \$!"
+  run ddev exec "nohup php -S 0.0.0.0:${playwright_https_port} -t /var/www/html/web >/tmp/test-playwright.log 2>&1 </dev/null & echo \$!"
   assert_success
   playwright_pid="$output"
 
