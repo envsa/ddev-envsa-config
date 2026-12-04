@@ -77,7 +77,7 @@ health_checks() {
 
   # PNPM checks
   _check_pnpm_versioning
-  # todo: confirm PNPM_DIRECTORY is shared across projects
+  _check_pnpm_shared_directory
 }
 
 teardown() {
@@ -411,6 +411,9 @@ _check_playwright_ui() {
   assert_success
   port="$output"
 
+  run ddev exec "nohup pnpm run test:e2e:ui >/tmp/playwright-ui.log 2>&1 </dev/null &"
+  assert_success
+
   run _curl_host "https://${PROJNAME}.ddev.site:${port}/" --location
   assert_success
   assert_output --partial "<title>Playwright Test</title>"
@@ -442,4 +445,10 @@ _check_pnpm_versioning() {
   assert_output "10.4.1"
 
   _check_pass "PNPM version is configurable from package.json"
+}
+
+_check_pnpm_shared_directory() {
+  run ddev pnpm store path
+  assert_success
+  assert_output --regexp '^/mnt/ddev-global-cache/pnpm/'
 }
