@@ -207,6 +207,12 @@ EOF
 
   _check_exposed_ports 3000 3001 8080 8081
   _check_describe_output 3000 8080
+
+  sed -E -i.bak '/^DDEV_(VITE|PLAYWRIGHT)_HTTPS?_PORT=/d' .ddev/.env
+  rm .ddev/.env.bak
+
+  run ddev restart -y
+  assert_success
 }
 
 _check_describe_output() {
@@ -306,6 +312,7 @@ _check_playwright_browsers() {
   _check_playwright_browser_installation "${expected_browsers[@]}"
   _check_playwright_browser_cache_reuse "${expected_browsers[@]}"
   _check_playwright_browser_launch
+  _check_playwright_ui
 }
 
 _check_playwright_browser_resolution() {
@@ -383,6 +390,10 @@ _check_playwright_browser_launch() {
   assert_output --partial "3 passed"
 
   _check_pass "Playwright configured browser execution"
+}
+
+_check_playwright_ui() {
+
 }
 
 _check_pnpm_versioning() {
