@@ -121,6 +121,15 @@ teardown() {
   health_checks
 }
 
+_curl_host() {
+  local url="${1:-https://${PROJNAME}.ddev.site/}"
+  if (( $# > 0 )); then
+    shift
+  fi
+
+  curl -fsS --retry 10 --retry-delay 1 --retry-all-errors "$@" "$url"
+}
+
 _check_pass() {
   printf '# [✓] %s\n' "$*" >&3
 }
@@ -167,25 +176,18 @@ _check_exposed_ports() {
   assert_success
   playwright_pid="$output"
 
-  # Vite HTTPS
-  run curl -fsS --retry 5 --retry-delay 1 --retry-all-errors \
-    "https://${PROJNAME}.ddev.site:${vite_https_port}/"
-  assert_success
+  local port
+  # HTTPS
+  for port in "${vite_https_port}" "${playwright_https_port}"; do
+    run _curl_host "https://${PROJNAME}.ddev.site:${port}/"
+    assert_success
+  done
 
-  # Vite HTTP
-  run curl -fsS --retry 5 --retry-delay 1 --retry-all-errors \
-    "http://${PROJNAME}.ddev.site:${vite_http_port}/"
-  assert_success
-
-  # Playwright HTTPS
-  run curl -fsS --retry 5 --retry-delay 1 --retry-all-errors \
-    "https://${PROJNAME}.ddev.site:${playwright_https_port}/"
-  assert_success
-
-  # Playwright HTTP
-  run curl -fsS --retry 5 --retry-delay 1 --retry-all-errors \
-    "http://${PROJNAME}.ddev.site:${playwright_http_port}/"
-  assert_success
+  # HTTP
+  for port in "${vite_http_port}" "${playwright_http_port}" ; do
+    run _curl_host "http://${PROJNAME}.ddev.site:${port}/"
+    assert_success
+  done
 
   run ddev exec kill "$vite_pid" "$playwright_pid"
   assert_success
@@ -194,6 +196,14 @@ _check_exposed_ports() {
 }
 
 _check_configurable_ports() {
+  local backup=".ddev/.env.bak"
+
+  if [[ -f .ddev/.env ]]; then
+    cp -p .ddev/.env "$backup"
+  else
+    : > "$backup"
+  fi
+
   cat >> .ddev/.env <<EOF
 
 DDEV_VITE_HTTPS_PORT=3000
@@ -208,8 +218,11 @@ EOF
   _check_exposed_ports 3000 3001 8080 8081
   _check_describe_output 3000 8080
 
-  sed -E -i.bak '/^DDEV_(VITE|PLAYWRIGHT)_HTTPS?_PORT=/d' .ddev/.env
-  rm .ddev/.env.bak
+  if [[ -s "$backup" ]]; then
+    mv "$backup" .ddev/.env
+  else
+    rm .ddev/.env "$backup"
+  fi
 
   run ddev restart -y
   assert_success
@@ -238,14 +251,13 @@ _check_ssi_module() {
 }
 
 _check_ssi_cookie() {
-  local url="https://${PROJNAME}.ddev.site/"
-
-  run curl -fsS "${url}"
+  run _curl_host
   assert_success
   assert_output --partial "SSI_COOKIE_ABSENT"
   refute_output --partial "SSI_COOKIE_PRESENT"
 
-  run curl -fsS --cookie "critical-css=1" "${url}"
+  # use empty string to use default URL
+  run _curl_host "" --cookie "critical-css=1"
   assert_success
   assert_output --partial "SSI_COOKIE_PRESENT"
   refute_output --partial "SSI_COOKIE_ABSENT"
@@ -254,7 +266,7 @@ _check_ssi_cookie() {
 }
 
 _check_ssi_include() {
-  run curl -fsS "https://${PROJNAME}.ddev.site/"
+  run _curl_host
   assert_success
   assert_output --partial "SSI_INCLUDE_SUCCESS"
 
@@ -393,7 +405,17 @@ _check_playwright_browser_launch() {
 }
 
 _check_playwright_ui() {
+  local port
 
+  run ddev exec printenv DDEV_PLAYWRIGHT_PORT
+  assert_success
+  port="$output"
+
+  run _curl_host "https://${PROJNAME}.ddev.site:${port}/" --location
+  assert_success
+  assert_output --partial "<title>Playwright Test</title>"
+
+  _check_pass "Playwright UI accessible from host browser"
 }
 
 _check_pnpm_versioning() {
@@ -408,6 +430,7 @@ _check_pnpm_versioning() {
 
   # update package manager version programmatically
   run ddev pnpm pkg set 'packageManager=pnpm@10.4.1'
+  assert_success
 
   # check that version has updated
   run ddev pnpm --version

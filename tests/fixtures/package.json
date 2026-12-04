@@ -3,6 +3,7 @@
     "private": true,
     "type": "module",
     "scripts": {
+        "test:e2e:ui": "playwright test --ui-host=0.0.0.0 --ui-port=$DDEV_PLAYWRIGHT_PORT",
         "e2e:install": ".ddev/envsa/scripts/playwright-browser-installer"
     },
     "packageManager": "pnpm@10.3.0",
