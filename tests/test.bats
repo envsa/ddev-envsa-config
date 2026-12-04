@@ -55,29 +55,29 @@ setup() {
 
 health_checks() {
   # Port configuration checks
-  # _check_exposed_ports
-  # _check_describe_output
-  # _check_configurable_ports
+  _check_exposed_ports
+  _check_describe_output
+  _check_configurable_ports
 
   # Apache configuration checks
-  # _check_ssi_module
-  # _check_ssi_cookie
-  # _check_ssi_include
+  _check_ssi_module
+  _check_ssi_cookie
+  _check_ssi_include
   # todo: verify that symlinks are followed
   # todo: directory without index returns 403
   # todo: custom directive from .htaccess is honored
   # todo: x-frame-options header
 
   # Dependency checks
-  # _check_required_dependencies
-  # _check_image_optimize_binaries
+  _check_required_dependencies
+  _check_image_optimize_binaries
 
   # Playwright checks
-  # _check_playwright_browsers
+  _check_playwright_browsers
 
   # PNPM checks
-  # todo: confirm PNPM_DIRECTORY is shared across projects
   _check_pnpm_versioning
+  # todo: confirm PNPM_DIRECTORY is shared across projects
 }
 
 teardown() {
@@ -130,6 +130,7 @@ _check_exposed_ports() {
   local vite_http_port="${2:-5174}"
   local playwright_https_port="${3:-9323}"
   local playwright_http_port="${4:-9324}"
+  local vite_pid playwright_pid
 
   # Vite environment variables
   run ddev exec printenv DDEV_VITE_PORT
@@ -158,11 +159,13 @@ _check_exposed_ports() {
   assert_output "${playwright_http_port}"
 
   # Start temporary servers
-  run ddev exec "nohup php -S 0.0.0.0:${vite_https_port} >/tmp/test-vite.log 2>&1 </dev/null &"
+  run ddev exec "nohup php -S 0.0.0.0:${vite_https_port} >/tmp/test-vite.log 2>&1 </dev/null & echo \$!"
   assert_success
+  vite_pid="$output"
 
-  run ddev exec "nohup php -S 0.0.0.0:${playwright_https_port} >/tmp/test-playwright.log 2>&1 </dev/null &"
+  run ddev exec "nohup php -S 0.0.0.0:${playwright_https_port} >/tmp/test-playwright.log 2>&1 </dev/null & echo \$!"
   assert_success
+  playwright_pid="$output"
 
   # Vite HTTPS
   run curl -fsS --retry 5 --retry-delay 1 --retry-all-errors \
@@ -182,6 +185,9 @@ _check_exposed_ports() {
   # Playwright HTTP
   run curl -fsS --retry 5 --retry-delay 1 --retry-all-errors \
     "http://${PROJNAME}.ddev.site:${playwright_http_port}/"
+  assert_success
+
+  run ddev exec kill "$vite_pid" "$playwright_pid"
   assert_success
 
   _check_pass "Vite and Playwright port accessibility${*:+ with ports $*}"
