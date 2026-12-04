@@ -1,0 +1,1 @@
+No index in this directory so we should have a 403 attempting /no-index

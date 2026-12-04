@@ -63,10 +63,10 @@ health_checks() {
   _check_ssi_module
   _check_ssi_cookie
   _check_ssi_include
-  # todo: verify that symlinks are followed
-  # todo: directory without index returns 403
-  # todo: custom directive from .htaccess is honored
-  # todo: x-frame-options header
+  _check_apache_symlinks
+  _check_apache_headers
+  _check_apache_override
+  _check_apache_directory_listing
 
   # Dependency checks
   _check_required_dependencies
@@ -273,6 +273,47 @@ _check_ssi_include() {
   _check_pass "SSI partials (blitz)"
 }
 
+_check_apache_symlinks() {
+  run _curl_host "https://${PROJNAME}.ddev.site/symlink.txt"
+  assert_success
+  assert_output "symlink target reached"
+
+  _check_pass "Apache configured to support symlinks"
+}
+
+_check_apache_headers() {
+  # These header properties need to be lowercase because of curl's output
+  local expected_headers=(
+    x-frame-options: SAMEORIGIN
+  )
+  run _curl_host "" --head
+  assert_success
+
+  for header in "${expected_headers[@]}"; do
+    assert_output --partial "$header"
+  done
+
+  _check_pass "Apache produces expected headers."
+}
+
+_check_apache_override() {
+  run _curl_host "" --head
+  assert_success
+  assert_output --partial "x-fixture-overwrride: applied"
+
+  _check_pass ".htaccess can override apache rules"
+}
+
+_check_apache_directory_listing() {
+  # Use normal curl, our _curl_host uses -f which will treat 403 as a failure
+  run curl -sS -o /dev/null -w '%{http_code}' \
+    "https://${PROJNAME}.ddev.site/no-index/"
+  assert_success
+  assert_output "403"
+
+  _check_pass "Directory without an index returns 403"
+}
+
 _check_required_dependencies() {
   local dependencies=(
     jpegoptim
@@ -451,4 +492,6 @@ _check_pnpm_shared_directory() {
   run ddev pnpm store path
   assert_success
   assert_output --regexp '^/mnt/ddev-global-cache/pnpm/'
+
+  _check_pass "PNPM install dir is globally accessible"
 }
