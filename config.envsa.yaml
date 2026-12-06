@@ -1,5 +1,4 @@
 #ddev-generated
-corepack_enable: true
 disable_settings_management: true
 webimage_extra_packages:
   # Playwright system dependencies
