@@ -1,3 +1,4 @@
+// #ddev-generated
 export default class BrowserResolver {
     onBegin(config) {
         const browsers = new Set();

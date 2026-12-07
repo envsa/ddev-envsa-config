@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+#ddev-generated
 set -euo pipefail
 
 expected_path=/mnt/ddev-global-cache/playwright
