@@ -7,111 +7,146 @@
 
 ## Overview
 
-This DDEV add-on is designed for private use within envsa Craft CMS projects.
-The goal is one drop-in add-on that provides the shared local development
-configuration and tools these projects need.
+This add-on provides shared DDEV configuration for ENVSA Craft CMS projects.
+It installs frontend tooling, routes Vite and Playwright through the project's hostname, configures Apache to resemble production,
+and initializes Craft and the frontend after startup.
 
 ## Installation
+
+Use DDEV v1.24.10 or later. Run these commands from the consuming project's root:
 
 ```sh
 ddev add-on get envsa/ddev-config
 ddev restart
+ddev describe
 ```
 
-After installation, make sure to commit the .ddev directory to version control.
+Commit the installed project configuration under `.ddev/`. Keep populated SSH target files local. The add-on sets `disable_settings_management: true` so the project owns its CMS settings.
 
-## Current capabilities
+### Startup and database import
 
-- pnpm integration through the `ddev/ddev-pnpm` dependency.
-- Shared Apache configuration for production-like local behavior.
-- Playwright installation and UI commands, currently using custom Docker build
-  files and KasmVNC.
-- Exposed ports for Vite, Playwright, and KasmVNC. Vite currently uses container
-  port 3000; configurable port handling remains to be reviewed.
-- Image Optimize dependencies: `jpegoptim`, `optipng`, `gifsicle`, `webp`, and `svgo`.
-- An SSH-based provider for pulling a Craft database from a configured target.
-- Release versioning through `bumpp`.
+The post-start hook runs `ddev init-craft`. This host command checks
+`ddev craft install/check`. If Craft is installed, it runs `ddev composer install`.
+Otherwise it imports `seed.sql.gz` from the project root into the **local database**.
+The post-import-db hook runs Composer install after database imports, including a seed import. Startup then runs `ddev pnpm install` and the project's `ddev pnpm build` script. Provide the seed file for first-time setup and a `build` script in the project.
 
-## Planned direction
+When `DDEV_NONINTERACTIVE=true`, `init-craft` skips initialization, dependency
+installation and the frontend build. This is how the integration tests start a
+disposable project.
 
-These are requirements for future work, not a claim that all workflows are
-implemented. Each area will be scoped and discussed separately before implementation.
+## pnpm and Vite
 
-- **pnpm:** provide shared package manager integration as part of the single add-on.
-- **Apache:** maintain shared configuration that reflects the production behavior
-  envsa projects need locally.
-- **Playwright:** simplify installation and browser updates, use the consuming
-  project's `package.json` to determine the Playwright version, persist browser
-  downloads across restarts, and reuse compatible downloads across DDEV projects.
-  Expose the Playwright UI through a web port. Replace the existing VNC and custom
-  Playwright Dockerfile approach; a remote desktop is unnecessary.
-- **Upstream environments:** provide commands to pull a database from any
-  environment, safely push and pull environment files, and transfer a production
-  database to another non-production environment.
-  **No database may ever be pushed to production.** Production is a permitted
-  database source, never a database transfer destination. This must be enforced
-  by the commands, not left to user convention.
-- **Frontend tooling:** expose Vite ports and install dependencies required by
-  the Craft Image Optimize plugin.
-- **Releases:** evaluate alternatives to `bumpp` before choosing whether to
-  retain or replace it.
+The add-on depends on `ddev/ddev-pnpm` for pnpm configuration. Pin the project's pnpm version in `package.json`, for example `"packageManager": "pnpm@10.3.0"`.
+Run `ddev pnpm --version` from the host or `pnpm --version` in the web container to check the pin. `ddev pnpm store path` shows the package store under `/mnt/ddev-global-cache/pnpm/`.
 
-### Questions to resolve during task planning
+Start Vite using the project's own script, for example `ddev pnpm dev`.
+Configure the Vite server to listen on `0.0.0.0` and use the container's
+`DDEV_VITE_PORT`. Once the server is running, open the Vite URL from `ddev describe`.
 
-- Supported DDEV, Craft, Node, and host platform versions.
-- Apache behaviors that must match production and project-specific overrides.
-- Playwright package location in projects with frontend subdirectories or
-  workspaces, browser selection, cache ownership, and update behavior.
-- How environments are identified and production destinations are rejected.
-- Backup, confirmation, secret handling, and recovery requirements for database
-  and environment-file transfers, including which environment files are in scope.
-- Vite port defaults and overrides, and the Image Optimize versions to support.
-- Desired release workflow and criteria for evaluating versioning tools.
+Example server config for vite.config.ts
 
-## Usage
+```ts
+{
+    host: '0.0.0.0',
+    port: process.env.DDEV_VITE_PORT,
+    strictPort: true,
+    origin: `${process.env.DDEV_PRIMARY_URL}:${process.env.DDEV_VITE_PORT}`,
+    cors: {
+        origin: process.env.DDEV_PRIMARY_URL
+    },
+    hmr: {
+        host: process.env.DDEV_HOSTNAME,
+        protocol: 'wss',
+        clientPort: process.env.DDEV_VITE_PORT
+    }
+}
+```
 
-| Command         | Description                                       |
-| --------------- | ------------------------------------------------- |
-| `ddev describe` | View service status and used ports for this addon |
+## Playwright
 
-## Apache
+Install `@playwright/test` in the consuming project and commit its lockfile.
+For a project with `package.json` at the root, add these entries to its `scripts`:
 
-DDEV generates the virtual hosts from the project's configured docroot. The
-add-on installs one Apache supplement, `.ddev/apache/apache-envsa.conf`.
-Keep Craft and Blitz routing in your project's `.htaccess`.
+```json
+{
+    "e2e:install": ".ddev/envsa/scripts/playwright-browser-installer",
+    "test:e2e:ui": "playwright test --ui-host=0.0.0.0 --ui-port=$DDEV_PLAYWRIGHT_PORT"
+}
+```
 
-If an existing project stops serving requests after updating and its
-`.ddev/apache/apache-site.conf` contains only the old placeholder comment,
-delete that file in the project and run `ddev restart` to regenerate it.
+Configure the shared browser path once on the host, then restart the project so its web container receives the setting:
 
-The add-on redirects HTTP to the equivalent HTTPS URL with status 301.
-For TLS terminated by a proxy it checks the connection peer against Docker's
-current address for `ddev-router`. To trust another proxy, add its exact
-connection IP as `ENVSA_APACHE_TRUSTED_PROXY` in the project's DDEV
-`web_environment` and restart. The trusted proxy must set the forwarded scheme
-from its own connection.
+```sh
+ddev config global --web-environment-add=PLAYWRIGHT_BROWSERS_PATH=/mnt/ddev-global-cache/playwright
+ddev restart
+ddev pnpm install
+ddev pnpm e2e:install
+```
 
-The framing default is `X-Frame-Options: SAMEORIGIN`, including DDEV error
-pages. To replace it, put `Header always set X-Frame-Options "DENY"` in
-`.ddev/apache/zz-project-framing.conf` and restart. DDEV's generated
-virtual hosts already configure `LimitRequestFieldSize 16380`. To reproduce
-a different limit, take ownership of `.ddev/apache/apache-site.conf` by
-removing its `#ddev-generated` marker, change the limit in both virtual
-hosts, and restart. The project then maintains that file across DDEV updates.
+The installer uses the project's installed Playwright CLI. It reads browser choices
+from the Playwright config in the working directory and defaults to Chromium when
+there is no config. Compatible projects reuse browser downloads in the DDEV global
+cache. The installer disables browser garbage collection during installation so
+other projects retain their revisions. Rerun `ddev pnpm e2e:install` after updating
+Playwright or changing the configured browsers.
 
-Run `bats -f 'redirects HTTP|policy frames|Cookie field' tests/test.bats`
-to exercise the redirect, directory slash, proxy opt-in, framing and
-single-field limit in disposable projects.
+Run `ddev pnpm run test:e2e:ui` from the host, or `pnpm run test:e2e:ui` inside the
+web container. Open the **Playwright HTTPS URL** shown by `ddev describe` in your host
+browser. Keep the script running while using the UI and press Ctrl-C to stop it.
 
-Apache processes SSI in HTML returned by Craft and in directly served cached
-HTML. The integration fixture enables Blitz SSI, routes a cache hit through
-a project-owned rewrite, and requests the same file with two critical CSS
-cookie states. Run `bats -f 'Craft HTML' tests/test.bats` to reproduce it.
+## Routed ports
 
-Run `bats -f 'generated Apache site' tests/test.bats` to
-check installation and routing under both docroots. These tests use
-disposable DDEV projects and require Docker, Bats, bats-assert, bats-file
-and bats-support.
+The Compose configuration routes both schemes to one listener per tool. Each tool's
+HTTPS port also sets its container listener. Set overrides in the consuming project's
+`.ddev/.env`, then run `ddev restart` and check `ddev describe`.
+
+| Tool          | Listener variable in web container | HTTPS override (default)            | HTTP override (default)            |
+| ------------- | ---------------------------------- | ----------------------------------- | ---------------------------------- |
+| Vite          | `DDEV_VITE_PORT`                   | `DDEV_VITE_HTTPS_PORT` (5173)       | `DDEV_VITE_HTTP_PORT` (5174)       |
+| Playwright UI | `DDEV_PLAYWRIGHT_PORT`             | `DDEV_PLAYWRIGHT_HTTPS_PORT` (9323) | `DDEV_PLAYWRIGHT_HTTP_PORT` (9324) |
+
+## Apache and Image Optimize
+
+DDEV generates the Apache virtual hosts using the project's configured document root.
+The add-on's `.ddev/apache/apache-envsa.conf` enables symlinks, disables directory
+listings, enables server-side includes in HTML with `IncludesNOEXEC`, and sets
+`X-Frame-Options: SAMEORIGIN`. Keep project-specific Craft and Blitz rewrites in the document root's `.htaccess`. On an older installation, if `.ddev/apache/apache-site.conf`
+contains only the legacy placeholder comment, remove that placeholder and restart DDEV
+to regenerate the site.
+
+The web image build enables Apache's `include` module and installs `svgo` at
+`/usr/bin/svgo`. DDEV's extra web packages provide Playwright system libraries and
+the remaining Image Optimize executables: `jpegoptim`, `optipng`, `gifsicle`, and
+`cwebp`. Install and configure the Craft Image Optimize plugin in the consuming project.
+
+## SSH database targets
+
+To define a target, copy `.ddev/targets/example` to a named file such as
+`.ddev/targets/staging`. Set `sshUser`, `sshHost`, `sshPort`, and `sshPath`.
+Use the remote Craft project directory containing the `craft` executable and omit
+the trailing slash. The template is shell code sourced by the provider. The supplied
+ignore rules exclude populated targets from Git.
+
+The repository contains an SSH pull provider that authenticates through
+`ddev auth ssh`, creates a remote Craft backup, and downloads it for local import.
+The current add-on manifest installs the target template but omits the provider
+itself. A fresh installation therefore needs separate provider setup before it can
+use this workflow. [Provider source](providers/envsa.yaml) · [Install manifest](install.yaml)
+
+## Testing
+
+With Docker, DDEV, Bats, bats-assert, bats-file and bats-support installed, run the
+local installation check from the add-on root. Configure the shared Playwright browser
+path as described above first.
+
+```sh
+bats --filter 'install from directory' tests/test.bats
+```
+
+The test installs into a disposable project, exercises default and overridden ports,
+checks Apache against the web fixture, launches configured Playwright browsers,
+fetches the UI from the host, and checks pnpm version selection and store location.
+Use `KEEP_FAILED_PROJECT=true` to retain a failing project for inspection.
 
 ## Resources
 
