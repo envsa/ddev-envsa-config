@@ -21,7 +21,7 @@ ddev restart
 ddev describe
 ```
 
-Commit the installed project configuration under `.ddev/`. Keep populated SSH target files local. The add-on sets `disable_settings_management: true` so the project owns its CMS settings.
+Commit the installed project configuration under `.ddev/`. The add-on sets `disable_settings_management: true` so the project owns its CMS settings.
 
 ### Startup and database import
 
@@ -118,20 +118,6 @@ The web image build enables Apache's `include` module and installs `svgo` at
 `/usr/bin/svgo`. DDEV's extra web packages provide Playwright system libraries and
 the remaining Image Optimize executables: `jpegoptim`, `optipng`, `gifsicle`, and
 `cwebp`. Install and configure the Craft Image Optimize plugin in the consuming project.
-
-## SSH database targets
-
-To define a target, copy `.ddev/targets/example` to a named file such as
-`.ddev/targets/staging`. Set `sshUser`, `sshHost`, `sshPort`, and `sshPath`.
-Use the remote Craft project directory containing the `craft` executable and omit
-the trailing slash. The template is shell code sourced by the provider. The supplied
-ignore rules exclude populated targets from Git.
-
-The repository contains an SSH pull provider that authenticates through
-`ddev auth ssh`, creates a remote Craft backup, and downloads it for local import.
-The current add-on manifest installs the target template but omits the provider
-itself. A fresh installation therefore needs separate provider setup before it can
-use this workflow. [Provider source](providers/envsa.yaml) · [Install manifest](install.yaml)
 
 ## Testing
 

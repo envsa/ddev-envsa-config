@@ -17,8 +17,5 @@ project_files:
 
   - apache/apache-envsa.conf
 
-  - targets/.gitignore
-  - targets/example
-
   - envsa/scripts/playwright-browser-installer
   - envsa/scripts/playwright-browser-resolver.mjs
