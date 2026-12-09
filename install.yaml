@@ -2,7 +2,7 @@
 
 name: envsa-ddev-config
 
-ddev_version_constraint: ">= v1.24.10"
+ddev_version_constraint: ">= v1.25.0"
 
 dependencies:
   - ddev/ddev-pnpm

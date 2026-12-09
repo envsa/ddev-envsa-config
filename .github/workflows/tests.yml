@@ -31,7 +31,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm]
-        ddev_version: [stable, HEAD, tag:v1.24.10]
+        ddev_version: [stable, HEAD, tag:v1.25.0]
       fail-fast: false
 
     runs-on: ${{ matrix.os }}

@@ -13,7 +13,7 @@ and initializes Craft and the frontend after startup.
 
 ## Installation
 
-Use DDEV v1.24.10 or later. Run these commands from the consuming project's root:
+Use DDEV v1.25.0 or later. Run these commands from the consuming project's root:
 
 ```sh
 ddev add-on get envsa/ddev-config
