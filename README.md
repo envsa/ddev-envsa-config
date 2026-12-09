@@ -122,8 +122,8 @@ the remaining Image Optimize executables: `jpegoptim`, `optipng`, `gifsicle`, an
 ## Testing
 
 With Docker, DDEV, Bats, bats-assert, bats-file and bats-support installed, run the
-local installation check from the add-on root. Configure the shared Playwright browser
-path as described above first.
+local installation check from the add-on root. The test configures the shared
+Playwright browser path in its disposable DDEV project.
 
 ```sh
 bats --filter 'install from directory' tests/test.bats

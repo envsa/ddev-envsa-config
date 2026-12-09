@@ -40,7 +40,12 @@ setup() {
 
   # Configure DDEV project in the test dir
   cd "${TESTDIR}"
-  run ddev config --project-name="${PROJNAME}" --project-tld=ddev.site --webserver-type=apache-fpm --docroot=web
+  run ddev config \
+    --project-name="${PROJNAME}" \
+    --project-tld=ddev.site \
+    --webserver-type=apache-fpm \
+    --docroot=web \
+    --web-environment-add=PLAYWRIGHT_BROWSERS_PATH=/mnt/ddev-global-cache/playwright
   assert_success
 
   # Copy our fixtures over
