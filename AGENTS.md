@@ -13,7 +13,7 @@ transfer with production as its destination.
 
 ### Issue tracker
 
-Issues and specs live in GitHub Issues for `envsa/ddev-config`. See `docs/agents/issue-tracker.md`.
+Issues and specs live in GitHub Issues for `envsa/ddev-envsa-config`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

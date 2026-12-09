@@ -1,7 +1,7 @@
 [![add-on registry](https://img.shields.io/badge/DDEV-Add--on_Registry-blue)](https://addons.ddev.com)
-[![last commit](https://img.shields.io/github/last-commit/envsa/ddev-config)](https://github.com/envsa/ddev-config/commits)
-[![tests](https://github.com/envsa/ddev-config/actions/workflows/tests.yml/badge.svg)](https://github.com/envsa/ddev-config/actions/workflows/tests.yml)
-[![release](https://img.shields.io/github/v/release/envsa/ddev-config)](https://github.com/envsa/ddev-config/releases/latest)
+[![last commit](https://img.shields.io/github/last-commit/envsa/ddev-envsa-config)](https://github.com/envsa/ddev-envsa-config/commits)
+[![tests](https://github.com/envsa/ddev-envsa-config/actions/workflows/tests.yml/badge.svg)](https://github.com/envsa/ddev-envsa-config/actions/workflows/tests.yml)
+[![release](https://img.shields.io/github/v/release/envsa/ddev-envsa-config)](https://github.com/envsa/ddev-envsa-config/releases/latest)
 
 # envsa DDEV Config
 
@@ -16,7 +16,7 @@ and initializes Craft and the frontend after startup.
 Use DDEV v1.25.0 or later. Run these commands from the consuming project's root:
 
 ```sh
-ddev add-on get envsa/ddev-config
+ddev add-on get envsa/ddev-envsa-config
 ddev restart
 ddev describe
 ```

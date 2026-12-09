@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues and specs live in GitHub Issues for `envsa/ddev-config`.
+Issues and specs live in GitHub Issues for `envsa/ddev-envsa-config`.
 Use the `gh` CLI from this repository.
 
 ## Conventions

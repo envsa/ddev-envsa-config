@@ -1,7 +1,13 @@
 {
-  "name": "ddev-config",
   "version": "1.5.6",
-  "description": "",
+  "name": "ddev-envsa-config",
+  "description": "A a single add-on for DDEV envsa Craft CMS projects.",
+  "keywords": [
+    "ddev",
+    "playwright",
+    "pnpm",
+    "apache"
+  ],
   "scripts": {
     "release": "bumpp --commit 'release: v%s' --push=false",
     "add-on-update-checker": "curl -fsSL https://ddev.com/s/addon-update-checker.sh | bash"

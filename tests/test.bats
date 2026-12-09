@@ -16,7 +16,7 @@ setup() {
   set -eu -o pipefail
 
   # Base config
-  export GITHUB_REPO=envsa/ddev-config
+  export GITHUB_REPO=envsa/ddev-envsa-config
   export DDEV_NONINTERACTIVE=true
   export DDEV_NO_INSTRUMENTATION=true
   export CI=true
